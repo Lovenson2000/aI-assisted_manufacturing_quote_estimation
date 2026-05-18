@@ -46,4 +46,6 @@ class CostPrediction(BaseModel):
 
 class EstimateResponse(BaseModel):
     features: CADFeatures
+    cad_description: str
+    cad_details: dict[str, Any]
     prediction: dict[str, Any]

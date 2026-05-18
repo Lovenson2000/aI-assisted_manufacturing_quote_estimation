@@ -6,6 +6,8 @@ FastAPI MVP for AI-assisted manufacturing quote estimation from STL files.
 
 - Processes an STL CAD file placed in this project directory.
 - Extracts mesh features with `trimesh`.
+- Returns a plain-English CAD description inferred from the filename and mesh features.
+- Returns structured CAD details, including size, color availability, similar model guesses, and image search links.
 - Classifies basic manufacturability indicators.
 - Sends the features to an OpenAI-compatible LLM when `OPENAI_API_KEY` is configured.
 - Falls back to a local heuristic estimate when no LLM key is available.
@@ -73,13 +75,20 @@ The upload endpoint is still available as a secondary option. Use `POST /estimat
 - `currency`: for example `USD`
 - `use_llm`: `true` or `false`
 
+Responses include:
+
+- `features`: extracted STL geometry and manufacturability indicators.
+- `cad_description`: a plain-English description.
+- `cad_details`: simple description, size, color note, similar model guesses, and image search links.
+- `prediction`: estimated process, machine, cost, lead time, and risk notes.
+
 ## API Endpoints
 
 - `GET /`: health check.
 - `GET /files`: list `.stl` files found in the project directory.
 - `POST /estimate-file`: estimate a local `.stl` file by filename.
 - `GET /estimate-file`: estimate a local `.stl` file by query string.
-- `POST /estimate`: upload an STL and return extracted features plus a quote estimate.
+- `POST /estimate`: upload an STL and return extracted features, a CAD description, and a quote estimate.
 - `GET /history`: list saved quote outputs.
 
 ## Limitations
