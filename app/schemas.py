@@ -16,6 +16,9 @@ class CADFeatures(BaseModel):
     bounding_box: BoundingBox
     max_dimension_mm: float
     min_dimension_mm: float
+    envelope_volume_mm3: Optional[float] = None
+    footprint_area_mm2: Optional[float] = None
+    flatness_ratio: Optional[float] = None
     vertices: int
     faces: int
     is_watertight: bool
@@ -28,6 +31,7 @@ class CADFeatures(BaseModel):
     thin_wall_risk: str
     setup_difficulty: str
     suggested_processes: List[str]
+    quote_features: dict[str, Any] = Field(default_factory=dict)
 
 
 class CostPrediction(BaseModel):
@@ -48,4 +52,6 @@ class EstimateResponse(BaseModel):
     features: CADFeatures
     cad_description: str
     cad_details: dict[str, Any]
+    bom: dict[str, Any] = Field(default_factory=dict)
+    cost_evidence: dict[str, Any] = Field(default_factory=dict)
     prediction: dict[str, Any]

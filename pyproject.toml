@@ -1,0 +1,5 @@
+[project]
+name = "cad-cost-estimator-mvp"
+version = "0.1.0"
+requires-python = ">=3.10"
+description = "FastAPI MVP for CAD manufacturing cost and BOM estimation from STL files."

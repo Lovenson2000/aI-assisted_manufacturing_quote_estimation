@@ -41,6 +41,7 @@ def build_heuristic_prediction(
     material: str,
     quantity: int,
     currency: str,
+    cost_evidence: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     quantity = max(quantity, 1)
     process = _select_process(features)
@@ -63,6 +64,37 @@ def build_heuristic_prediction(
     low = round(max(15.0, unit_cost * quantity * 0.8), 2)
     high = round(max(low + 10.0, unit_cost * quantity * 1.35), 2)
     lead_days = round(max(2.0, 1.5 + quantity / 20 + {"low": 0.5, "medium": 1.5, "high": 3}.get(complexity, 1.5)), 1)
+    cost_source = "geometry_heuristic"
+    source_confidence = "low"
+    source_evidence_summary = "No matching company cost history was available; estimate uses extracted STL geometry."
+
+    if cost_evidence:
+        historical_stats = cost_evidence.get("historical_cost_statistics")
+        if historical_stats:
+            low = float(historical_stats["estimated_total_low_for_requested_quantity"])
+            high = float(historical_stats["estimated_total_high_for_requested_quantity"])
+            if high <= low:
+                high = round(low * 1.15, 2)
+            cost_source = "company_purchase_orders_or_operations"
+            source_confidence = "high" if historical_stats.get("matched_record_count", 0) >= 3 else "medium"
+            source_evidence_summary = (
+                f"Used {historical_stats.get('matched_record_count')} matching historical cost records "
+                f"from {cost_evidence.get('company_data_dir')}."
+            )
+        else:
+            benchmark = cost_evidence.get("market_benchmark") or {}
+            rate_low = benchmark.get("hourly_rate_low")
+            rate_high = benchmark.get("hourly_rate_high")
+            if rate_low is not None and rate_high is not None:
+                hours = max(machine_minutes / 60.0, 0.25)
+                low = round(max(low, (base_setup / 60.0 + hours * quantity) * float(rate_low)), 2)
+                high = round(max(high, (base_setup / 60.0 + hours * quantity) * float(rate_high)), 2)
+                cost_source = "market_benchmark_fallback"
+                source_confidence = "medium"
+                source_evidence_summary = (
+                    f"Used public market benchmark for {benchmark.get('process', process)} because "
+                    "matching company purchase-order or operations data was unavailable."
+                )
 
     return {
         "manufacturing_process": process,
@@ -79,12 +111,20 @@ def build_heuristic_prediction(
             f"quantity {quantity}",
             f"{max_dim:.1f} mm maximum dimension",
         ],
+        "bom_summary": (
+            f"Primary material is {material}. See top-level bom.items for estimated raw stock, "
+            "consumables, waste/support allowance, and BOM assumptions."
+        ),
+        "cost_source": cost_source,
+        "source_confidence": source_confidence,
+        "source_evidence_summary": source_evidence_summary,
         "reasoning": (
-            "Heuristic estimate generated locally because no LLM result was available. "
-            "It uses mesh size, volume, face count, complexity, material, and quantity."
+            "Heuristic estimate generated locally. It uses mesh size, volume, face count, complexity, "
+            "material, quantity, and any available company cost evidence or market benchmark fallback."
         ),
         "risk_notes": [
             "STL files do not include tolerances, threads, surface finish, or material data.",
+            "Company purchase-order and operations history is the preferred calibration source when available.",
             "Use this as an early RFQ estimate, not a supplier quote.",
         ],
     }

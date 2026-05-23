@@ -9,7 +9,9 @@ from uuid import uuid4
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 
+from app.bom import build_material_bom
 from app.cad_description import build_cad_details
+from app.company_cost_data import load_company_cost_evidence
 from app.feature_extractor import CADFeatureExtractionError, extract_stl_features
 from app.estimator import OUTPUT_DIR, estimate_stl_file, predict
 from app.schemas import EstimateResponse
@@ -100,7 +102,9 @@ async def estimate_cost(
     try:
         features = extract_stl_features(file_path)
         cad_details = build_cad_details(features)
-        prediction = predict(features, material, quantity, currency, use_llm)
+        bom = build_material_bom(features, material, quantity)
+        cost_evidence = load_company_cost_evidence(features, material, quantity, currency)
+        prediction = predict(features, material, quantity, currency, use_llm, cost_evidence, bom)
     except CADFeatureExtractionError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
@@ -110,6 +114,8 @@ async def estimate_cost(
         "features": features,
         "cad_description": cad_details["description"],
         "cad_details": cad_details,
+        "bom": bom,
+        "cost_evidence": cost_evidence,
         "prediction": prediction,
     }
     output_path = OUTPUT_DIR / f"{file_path.stem}_estimate.json"
@@ -143,6 +149,7 @@ def list_history() -> list[dict[str, Any]]:
                 "filename": payload.get("features", {}).get("filename"),
                 "cad_description": payload.get("cad_description"),
                 "cad_details": payload.get("cad_details", {}),
+                "bom": payload.get("bom", {}),
                 "prediction": payload.get("prediction", {}),
             }
         )
