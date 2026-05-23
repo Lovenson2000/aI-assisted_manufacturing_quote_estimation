@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 import trimesh
 
+from app.mesh_loader import CADMeshLoadError, load_cad_mesh
 from app.process_classifier import (
     classify_complexity,
     classify_material_removal_difficulty,
@@ -20,23 +21,27 @@ class CADFeatureExtractionError(ValueError):
 
 
 def extract_stl_features(file_path: str | Path) -> dict:
+    return extract_cad_features(file_path)
+
+
+def extract_cad_features(file_path: str | Path) -> dict:
     path = Path(file_path)
     if not path.exists():
         raise CADFeatureExtractionError(f"CAD file does not exist: {path}")
-    if path.suffix.lower() != ".stl":
-        raise CADFeatureExtractionError("Only STL files are supported in the MVP.")
 
     try:
-        mesh = trimesh.load_mesh(path, force="mesh")
-    except Exception as exc:
-        raise CADFeatureExtractionError("The uploaded CAD file could not be loaded as STL.") from exc
+        loaded = load_cad_mesh(path)
+    except CADMeshLoadError as exc:
+        raise CADFeatureExtractionError(str(exc)) from exc
+
+    mesh = loaded.mesh
 
     if mesh.is_empty or len(mesh.vertices) == 0 or len(mesh.faces) == 0:
         raise CADFeatureExtractionError("The uploaded CAD file could not be loaded as a valid mesh.")
 
     bbox = mesh.bounding_box.extents
     if np.any(~np.isfinite(bbox)):
-        raise CADFeatureExtractionError("The uploaded STL has invalid bounding box dimensions.")
+        raise CADFeatureExtractionError("The uploaded CAD file has invalid bounding box dimensions.")
 
     x_mm, y_mm, z_mm = [float(v) for v in bbox]
     volume = float(mesh.volume) if mesh.is_watertight and mesh.volume > 0 else None
@@ -60,7 +65,8 @@ def extract_stl_features(file_path: str | Path) -> dict:
 
     return {
         "filename": path.name,
-        "file_type": "stl",
+        "file_type": loaded.file_type,
+        "loader_notes": loaded.loader_notes,
         "volume_mm3": volume,
         "surface_area_mm2": surface_area,
         "bounding_box": {"x_mm": x_mm, "y_mm": y_mm, "z_mm": z_mm},
@@ -188,5 +194,5 @@ def _cost_time_implications(
     if complexity_level in {"medium", "high"}:
         implications.append(f"{complexity_level.title()} geometry complexity increases setup and inspection uncertainty.")
     if not implications:
-        implications.append("No major geometry-driven quote risks detected from the STL mesh.")
+        implications.append("No major geometry-driven quote risks detected from the CAD mesh.")
     return implications

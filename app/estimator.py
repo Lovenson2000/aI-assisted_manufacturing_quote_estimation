@@ -8,7 +8,7 @@ from app.bom import build_material_bom
 from app.cad_description import build_cad_details
 from app.company_cost_data import load_company_cost_evidence
 from app.cost_prompt import build_cost_prompt
-from app.feature_extractor import extract_stl_features
+from app.feature_extractor import extract_cad_features
 from app.llm_client import build_heuristic_prediction, parse_llm_json, predict_cost_with_llm
 
 
@@ -23,7 +23,17 @@ def estimate_stl_file(
     currency: str,
     use_llm: bool,
 ) -> dict[str, Any]:
-    features = extract_stl_features(file_path)
+    return estimate_cad_file(file_path, material, quantity, currency, use_llm)
+
+
+def estimate_cad_file(
+    file_path: Path,
+    material: str,
+    quantity: int,
+    currency: str,
+    use_llm: bool,
+) -> dict[str, Any]:
+    features = extract_cad_features(file_path)
     cad_details = build_cad_details(features)
     bom = build_material_bom(features, material, quantity)
     cost_evidence = load_company_cost_evidence(features, material, quantity, currency)

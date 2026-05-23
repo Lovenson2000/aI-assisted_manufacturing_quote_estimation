@@ -11,6 +11,7 @@ class BoundingBox(BaseModel):
 class CADFeatures(BaseModel):
     filename: str
     file_type: str
+    loader_notes: List[str] = Field(default_factory=list)
     volume_mm3: Optional[float]
     surface_area_mm2: Optional[float]
     bounding_box: BoundingBox

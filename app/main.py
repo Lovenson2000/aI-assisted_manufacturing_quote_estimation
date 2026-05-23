@@ -12,13 +12,15 @@ from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from app.bom import build_material_bom
 from app.cad_description import build_cad_details
 from app.company_cost_data import load_company_cost_evidence
-from app.feature_extractor import CADFeatureExtractionError, extract_stl_features
-from app.estimator import OUTPUT_DIR, estimate_stl_file, predict
+from app.feature_extractor import CADFeatureExtractionError, extract_cad_features
+from app.estimator import OUTPUT_DIR, estimate_cad_file, predict
+from app.mesh_loader import is_supported_cad_file, supported_extensions_label
 from app.schemas import EstimateResponse
 
 app = FastAPI(title="CAD Cost Estimator MVP", version="0.1.0")
 
 BASE_DIR = Path.cwd().resolve()
+CAD_DIR = Path("3d_files")
 UPLOAD_DIR = Path("uploads")
 UPLOAD_DIR.mkdir(exist_ok=True)
 OUTPUT_DIR.mkdir(exist_ok=True)
@@ -37,7 +39,7 @@ def list_cad_files() -> list[dict[str, Any]]:
         dirs[:] = [dirname for dirname in dirs if dirname not in ignored_dirs]
         for name in filenames:
             path = Path(root) / name
-            if path.suffix.lower() != ".stl":
+            if not is_supported_cad_file(path):
                 continue
             stat = path.stat()
             files.append(
@@ -64,7 +66,7 @@ def estimate_local_file(
 
     try:
         file_path = resolve_cad_file(filename)
-        return estimate_stl_file(file_path, material, quantity, currency, use_llm)
+        return estimate_cad_file(file_path, material, quantity, currency, use_llm)
     except CADFeatureExtractionError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except ValueError as exc:
@@ -84,12 +86,12 @@ async def estimate_cost(
     if quantity < 1:
         raise HTTPException(status_code=400, detail="Quantity must be at least 1.")
 
-    original_name = Path(file.filename or "upload.stl").name
+    original_name = Path(file.filename or "upload.cad").name
     suffix = Path(original_name).suffix.lower()
-    if suffix != ".stl":
+    if not is_supported_cad_file(original_name):
         raise HTTPException(
             status_code=400,
-            detail="MVP currently supports STL only. STEP support can be added in v2.",
+            detail=f"Supported CAD mesh files are: {supported_extensions_label()}.",
         )
 
     file_path = UPLOAD_DIR / f"{Path(original_name).stem}_{uuid4().hex[:8]}{suffix}"
@@ -100,7 +102,7 @@ async def estimate_cost(
         await file.close()
 
     try:
-        features = extract_stl_features(file_path)
+        features = extract_cad_features(file_path)
         cad_details = build_cad_details(features)
         bom = build_material_bom(features, material, quantity)
         cost_evidence = load_company_cost_evidence(features, material, quantity, currency)
@@ -162,6 +164,8 @@ def resolve_cad_file(filename: str) -> Path:
         path = requested.resolve()
     else:
         path = (BASE_DIR / requested).resolve()
+        if not path.exists() and requested.parent == Path("."):
+            path = (BASE_DIR / CAD_DIR / requested).resolve()
 
     if BASE_DIR not in path.parents and path != BASE_DIR:
         raise ValueError("File must be inside the project directory.")
@@ -169,7 +173,7 @@ def resolve_cad_file(filename: str) -> Path:
         raise ValueError(f"CAD file not found: {filename}")
     if not path.is_file():
         raise ValueError(f"CAD path is not a file: {filename}")
-    if path.suffix.lower() != ".stl":
-        raise ValueError("MVP currently supports STL only. STEP support can be added in v2.")
+    if not is_supported_cad_file(path):
+        raise ValueError(f"Supported CAD mesh files are: {supported_extensions_label()}.")
 
     return path

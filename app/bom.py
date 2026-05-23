@@ -47,7 +47,7 @@ def build_material_bom(features: dict[str, Any], material: str, quantity: int) -
     )
     consumables = _consumables(process)
     warnings = [
-        "STL files do not contain a true BOM, material grade, fasteners, coatings, packaging, or assembly structure.",
+        "Mesh files do not contain a true BOM, material grade, fasteners, coatings, packaging, or assembly structure.",
         "This BOM is estimated from geometry, selected material, quantity, and likely manufacturing process.",
     ]
     if not is_watertight:
@@ -57,7 +57,7 @@ def build_material_bom(features: dict[str, Any], material: str, quantity: int) -
 
     return {
         "bom_type": "estimated_manufacturing_bom",
-        "source": "stl_geometry_plus_customer_material_and_quantity",
+        "source": "cad_mesh_geometry_plus_customer_material_and_quantity",
         "confidence": "medium" if is_watertight else "low",
         "process_basis": process,
         "requested_quantity": quantity,
@@ -197,7 +197,7 @@ def _assumptions(process: str) -> list[str]:
     return [
         f"BOM is based on the selected process basis: {process}.",
         "Customer-selected material is treated as the primary material.",
-        "No fasteners, inserts, coatings, packaging, or purchased subcomponents are inferred from STL geometry.",
+        "No fasteners, inserts, coatings, packaging, or purchased subcomponents are inferred from mesh geometry.",
         "Final BOM should be checked against engineering drawings, tolerances, finish, and supplier requirements.",
     ]
 

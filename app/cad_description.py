@@ -11,7 +11,8 @@ def describe_cad_file(features: dict[str, Any]) -> str:
 
 
 def build_cad_details(features: dict[str, Any]) -> dict[str, Any]:
-    filename = str(features.get("filename") or "uploaded STL")
+    filename = str(features.get("filename") or "uploaded CAD mesh")
+    file_type = str(features.get("file_type") or "cad").upper()
     object_name = _humanize_filename(filename)
     bbox = features.get("bounding_box") or {}
     dimensions = _format_dimensions(bbox)
@@ -22,11 +23,11 @@ def build_cad_details(features: dict[str, Any]) -> dict[str, Any]:
     process_text = ", ".join(processes) if processes else "manual engineering review"
 
     description = (
-        f"This CAD file appears to be a {object_name} STL mesh. "
+        f"This CAD file appears to be a {object_name} {file_type} mesh. "
         f"It is a {part_size}, {complexity}-complexity part with approximate dimensions "
         f"{dimensions}. The mesh is {watertight}, has {features.get('faces', 0)} faces, "
         f"and is likely suitable for {process_text}. "
-        "Because STL files contain mesh geometry only, this description is inferred from "
+        "Because mesh files contain geometry only, this description is inferred from "
         "the filename and extracted geometry, not exact semantic CAD recognition."
     )
     simple_description = (
@@ -39,7 +40,7 @@ def build_cad_details(features: dict[str, Any]) -> dict[str, Any]:
         "simple_description": simple_description,
         "color": {
             "value": None,
-            "note": "Color is not available from standard STL mesh data.",
+            "note": "Color/material appearance is not used for cost extraction from mesh data.",
         },
         "size": {
             "category": part_size,
@@ -64,7 +65,7 @@ def _format_dimensions(bbox: dict[str, Any]) -> str:
 
 def _humanize_filename(filename: str) -> str:
     stem = filename.rsplit("/", 1)[-1].rsplit(".", 1)[0]
-    stem = re.sub(r"(?i)stl$", "", stem)
+    stem = re.sub(r"(?i)(stl|obj|fbx|blend)$", "", stem)
     stem = re.sub(r"[_\-]+", " ", stem)
     stem = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", stem)
     stem = stem.strip()
@@ -104,11 +105,11 @@ def _similar_models(object_name: str) -> list[str]:
         return ["electronics enclosure", "protective housing", "device case"]
     if "mount" in compact:
         return ["mounting plate", "fixture mount", "support mount"]
-    return [f"{object_name} CAD model", f"{object_name} STL model", f"{object_name} 3D print"]
+    return [f"{object_name} CAD model", f"{object_name} mesh model", f"{object_name} 3D print"]
 
 
 def _image_links(object_name: str) -> dict[str, str]:
-    query = quote_plus(f"{object_name} STL CAD model")
+    query = quote_plus(f"{object_name} CAD mesh model")
     return {
         "google_images": f"https://www.google.com/search?tbm=isch&q={query}",
         "thingiverse": f"https://www.thingiverse.com/search?q={query}&type=things",

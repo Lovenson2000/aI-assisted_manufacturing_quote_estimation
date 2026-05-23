@@ -66,7 +66,7 @@ def build_heuristic_prediction(
     lead_days = round(max(2.0, 1.5 + quantity / 20 + {"low": 0.5, "medium": 1.5, "high": 3}.get(complexity, 1.5)), 1)
     cost_source = "geometry_heuristic"
     source_confidence = "low"
-    source_evidence_summary = "No matching company cost history was available; estimate uses extracted STL geometry."
+    source_evidence_summary = "No matching company cost history was available; estimate uses extracted CAD mesh geometry."
 
     if cost_evidence:
         historical_stats = cost_evidence.get("historical_cost_statistics")
@@ -123,7 +123,7 @@ def build_heuristic_prediction(
             "material, quantity, and any available company cost evidence or market benchmark fallback."
         ),
         "risk_notes": [
-            "STL files do not include tolerances, threads, surface finish, or material data.",
+            "Mesh files do not include tolerances, threads, surface finish, or reliable material data.",
             "Company purchase-order and operations history is the preferred calibration source when available.",
             "Use this as an early RFQ estimate, not a supplier quote.",
         ],
